@@ -3,20 +3,89 @@ import {
   ComposableMap,
   Geographies,
   Geography,
-  Marker,
   ZoomableGroup
 } from 'react-simple-maps'
 import { visitedPlaces, visitedCountries } from './data/visitedPlaces'
 
 const geoUrl = "https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json"
 
-export default function TravelMap({ onSelectPlace }) {
+// Map ISO country codes to TopoJSON country names
+// Add more mappings as needed for your visited countries
+const countryCodeToName = {
+  AFG: 'Afghanistan',
+  ALB: 'Albania',
+  DZA: 'Algeria',
+  ARG: 'Argentina',
+  AUS: 'Australia',
+  AUT: 'Austria',
+  BGD: 'Bangladesh',
+  BEL: 'Belgium',
+  BRA: 'Brazil',
+  CAN: 'Canada',
+  CHN: 'China',
+  COL: 'Colombia',
+  HRV: 'Croatia',
+  CZE: 'Czechia',
+  DNK: 'Denmark',
+  EGY: 'Egypt',
+  FIN: 'Finland',
+  FRA: 'France',
+  DEU: 'Germany',
+  GRC: 'Greece',
+  HKG: 'Hong Kong',
+  HUN: 'Hungary',
+  IND: 'India',
+  IDN: 'Indonesia',
+  IRL: 'Ireland',
+  ISR: 'Israel',
+  ITA: 'Italy',
+  JPN: 'Japan',
+  KEN: 'Kenya',
+  MYS: 'Malaysia',
+  MEX: 'Mexico',
+  MAR: 'Morocco',
+  NLD: 'Netherlands',
+  NZL: 'New Zealand',
+  NOR: 'Norway',
+  PAK: 'Pakistan',
+  PHL: 'Philippines',
+  POL: 'Poland',
+  PRT: 'Portugal',
+  QAT: 'Qatar',
+  RUS: 'Russia',
+  SAU: 'Saudi Arabia',
+  SGP: 'Singapore',
+  ZAF: 'South Africa',
+  KOR: 'South Korea',
+  ESP: 'Spain',
+  SWE: 'Sweden',
+  CHE: 'Switzerland',
+  TWN: 'Taiwan',
+  THA: 'Thailand',
+  TUR: 'Turkey',
+  ARE: 'United Arab Emirates',
+  GBR: 'United Kingdom',
+  USA: 'United States of America',
+  VNM: 'Vietnam',
+}
+
+// Create reverse mapping (name -> code)
+const nameToCountryCode = Object.fromEntries(
+  Object.entries(countryCodeToName).map(([code, name]) => [name, code])
+)
+
+// Get visited country names for highlighting
+const visitedCountryNames = visitedCountries
+  .map(code => countryCodeToName[code])
+  .filter(Boolean)
+
+export default function TravelMap({ onSelectCountry }) {
   const [tooltipContent, setTooltipContent] = useState('')
   const [tooltipPosition, setTooltipPosition] = useState({ x: 0, y: 0 })
   const [position, setPosition] = useState({ coordinates: [0, 20], zoom: 1 })
 
   const handleZoomIn = () => {
-    if (position.zoom >= 4) return
+    if (position.zoom >= 8) return
     setPosition(pos => ({ ...pos, zoom: pos.zoom * 1.5 }))
   }
 
@@ -27,6 +96,16 @@ export default function TravelMap({ onSelectPlace }) {
 
   const handleReset = () => {
     setPosition({ coordinates: [0, 20], zoom: 1 })
+  }
+
+  const handleCountryClick = (countryName) => {
+    const countryCode = nameToCountryCode[countryName]
+    if (countryCode && visitedCountries.includes(countryCode)) {
+      const cities = visitedPlaces.filter(place => place.countryCode === countryCode)
+      if (cities.length > 0 && onSelectCountry) {
+        onSelectCountry({ name: countryName, code: countryCode, cities })
+      }
+    }
   }
 
   return (
@@ -84,8 +163,7 @@ export default function TravelMap({ onSelectPlace }) {
           <Geographies geography={geoUrl}>
             {({ geographies }) =>
               geographies.map((geo) => {
-                const isVisited = visitedCountries.includes(geo.properties.name) || 
-                                  visitedCountries.includes(geo.id)
+                const isVisited = visitedCountryNames.includes(geo.properties.name)
                 return (
                   <Geography
                     key={geo.rsmKey}
@@ -119,42 +197,12 @@ export default function TravelMap({ onSelectPlace }) {
                         y: evt.clientY - rect.top
                       })
                     }}
+                    onClick={() => handleCountryClick(geo.properties.name)}
                   />
                 )
               })
             }
           </Geographies>
-
-          {/* City Markers */}
-          {visitedPlaces.map((place) => (
-            <Marker
-              key={place.id}
-              coordinates={[place.coordinates[1], place.coordinates[0]]}
-              onClick={() => onSelectPlace && onSelectPlace(place)}
-              onMouseEnter={() => setTooltipContent(`${place.city}, ${place.country}`)}
-              onMouseLeave={() => setTooltipContent('')}
-            >
-              <g
-                className="cursor-pointer"
-                transform="translate(-12, -24)"
-              >
-                {/* Pin shape */}
-                <path
-                  d="M12 0C5.4 0 0 5.4 0 12c0 7.2 12 24 12 24s12-16.8 12-24c0-6.6-5.4-12-12-12z"
-                  fill={place.highlight ? "#EF4444" : "#F59E0B"}
-                  stroke="#FFFFFF"
-                  strokeWidth="2"
-                  className="transition-all duration-200 hover:scale-110 origin-bottom"
-                />
-                <circle
-                  cx="12"
-                  cy="10"
-                  r="4"
-                  fill="#FFFFFF"
-                />
-              </g>
-            </Marker>
-          ))}
         </ZoomableGroup>
       </ComposableMap>
 
@@ -165,12 +213,8 @@ export default function TravelMap({ onSelectPlace }) {
           <span>Visited Countries</span>
         </div>
         <div className="flex items-center gap-2">
-          <div className="w-4 h-4 bg-red-500 rounded-full"></div>
-          <span>Home / Current</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="w-4 h-4 bg-amber-500 rounded-full"></div>
-          <span>Cities Visited</span>
+          <div className="w-4 h-4 bg-gray-300 dark:bg-gray-600 rounded"></div>
+          <span>Not Yet Visited</span>
         </div>
       </div>
     </div>
